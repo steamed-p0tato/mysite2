@@ -30,7 +30,7 @@
     color-scheme: light;
 }
 
-/* --- Dark theme (opt-in via data-theme="dark"; site always starts light) --- */
+/* --- Dark theme (default via data-theme="dark", unless light is chosen) --- */
 :root[data-theme="dark"] {
     --bg: #1a1916;
     --surface: #232220;

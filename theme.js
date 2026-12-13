@@ -1,7 +1,8 @@
 /* Dark-mode toggle.
-   The site always starts in light mode on a fresh open. The choice is kept in
-   sessionStorage, so it persists while navigating within a visit but resets to
-   light whenever a new tab/window/session is opened. */
+   The site always starts in dark mode on a fresh open (the inline head script
+   sets data-theme="dark" unless a light choice is stored). The choice is kept
+   in sessionStorage, so it persists while navigating within a visit but resets
+   to dark whenever a new tab/window/session is opened. */
 (function () {
     const root = document.documentElement;
     const btn = document.getElementById('theme-toggle');
@@ -22,7 +23,7 @@
             const dark = root.dataset.theme === 'dark';
             if (dark) {
                 delete root.dataset.theme;
-                sessionStorage.removeItem('theme');
+                sessionStorage.setItem('theme', 'light');
             } else {
                 root.dataset.theme = 'dark';
                 sessionStorage.setItem('theme', 'dark');

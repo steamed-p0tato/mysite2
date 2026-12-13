@@ -30,59 +30,66 @@
 
         <aside class="left-col">
             <p class="intro">
-                Computer Science major focused on Artificial Intelligence.
-                Right now focusing on a startup but aspire to be a PhD scholar.
+                Computer Science M.Tech student, AI researcher, and independent software/AI engineer.
+                Co-founder of PanicLab (<a href="https://paniclab.tech" target="_blank" rel="noopener noreferrer">paniclab.tech</a>),
+                previously built distributed LLM inference and proxy infrastructure in industry, and currently
+                working toward a PhD in AI architectures and systems.
             </p>
 
             <h2>Skills</h2>
             <ul>
-                <li>AI & ML   RAG, fine-tuning, embeddings</li>
-                <li>CNN/transformer hybrid architectures</li>
-                <li>Languages   Python, C for fun</li>
-                <li>ELT pipelines for custom training/RAG data</li>
-                <li>Specialized software-tool creation</li>
-            </ul>
-
-            <h2>Hobbies</h2>
-            <ul>
-                <li>Linux tinkering</li>
-                <li>3D printing</li>
-                <li>Anime and playing games "I don't really get time anymore :("</li>
-                <li>Reading philosophy books</li>
-                <li><a href="https://www.lenovo.com/thinkpad" target="_blank" rel="noopener">ThinkPad</a> enthusiast</li>
+                <li><strong>AI &amp; Architecture Research:</strong> Small Language Models (SLMs), Liquid Neural Networks (LNN/CfC), Joint-Embedding Predictive Architectures (JEPA), Neural Codebook Modeling (NCM), Vision-Language Models (VLMs), Reinforcement Learning for Calibrated Decisions (RLCD), RAG, fine-tuning, and quantization (EXL3, NVFP4).</li>
+                <li><strong>Inference &amp; Systems:</strong> Distributed and local LLM inference stacks (vLLM, llama.cpp, ik_llama.cpp, ROCm, NVIDIA GB10/DGX Spark), Linux systems administration, network namespaces, and P2P NAT traversal (Iroh).</li>
+                <li><strong>Languages:</strong> Python (PyTorch, FastAPI, PyQt6, MLX), Rust (PyO3, ndarray, rayon), Go, C (for fun), and Verilog.</li>
+                <li><strong>Data &amp; Tooling:</strong> Custom ELT pipelines, dataset codecs, multi-stream computer vision pipelines (YOLO/NVDEC), and specialized developer utilities.</li>
+                <li><strong>Hardware &amp; Edge:</strong> FPGA development (Gowin Tang Primer 25K), embedded firmware (STM32, RP2040/RP2350, ESP32), and low-level BIOS/SPI tinkering.</li>
             </ul>
 
             <h2>Projects</h2>
 
-            <h3>AI &amp; Language Models</h3>
+            <h3>AI &amp; Research</h3>
             <ul>
-                <li><strong>GTLM</strong> (Generative Tiny Language Model): a Liquid Neural Network (LNN) combined with a novel continuous-time RoPE for better inference efficiency and performance (papers pending).</li>
-                <li><strong>UnChat Mini</strong>: a high-efficiency, localized document query system using advanced semantic chunking and custom vector databases.</li>
+                <li><strong>Drishyam:</strong> A compact Vision-Language System 1 verification model built on T5Gemma 2, trained with Reinforcement Learning for Calibrated Decisions (RLCD) and post-hoc temperature scaling (IEEE Access manuscript).</li>
+                <li><strong>jLFM &amp; Chintak NCM:</strong> Ongoing architecture research exploring continuous-time latent world models (combining LNN/CfC with JEPA) and Neural Codebook Modeling ablations atop frozen Qwen2.5-Coder representations.</li>
+                <li><strong>GTLM (Generative Tiny Liquid Model):</strong> A hybrid Liquid Neural Network generative SLM designed for inference efficiency (ACM Kolkata UG Project Award submission; published IEEE conference work).</li>
+                <li><strong>NISKA:</strong> Quantized, fine-tuned legal Small Language Models (3B–4B) trained on Indian constitutional and penal code datasets.</li>
+                <li><strong>UnChat Mini:</strong> A localized, high-efficiency RAG document query system using semantic chunking and a custom vector database.</li>
             </ul>
 
-            <h3>Networking &amp; Systems</h3>
+            <h3>Networking &amp; Systems (<a href="https://paniclab.tech" target="_blank" rel="noopener noreferrer">paniclab.tech</a>)</h3>
             <ul>
-                <li><strong>Panictunnl</strong> (formerly Skytunnel): an SSH-based reverse proxy for secure port forwarding and exposing local servers to the internet, managed through a minimalist TUI dashboard.</li>
-                <li><strong>Panic Monitr</strong>: a peer-to-peer system-monitoring and remote-SSH tool that bypasses strict NATs and aggressive enterprise/university firewalls to reach dev infrastructure from home.</li>
-                <li><strong>Panicfldr</strong>: a desktop file-sharing utility pairing a PyQt frontend with a Flask backend, routing data over the panictunnl network.</li>
+                <li><strong>Panic Monitr:</strong> An Iroh-based peer-to-peer system monitor and NAT-traversing remote SSH tool that punches through strict enterprise and university firewalls to reach dev infrastructure from anywhere.</li>
+                <li><strong>Panicfldr:</strong> A lightweight web-based directory-sharing utility.</li>
+                <li><strong>Archived:</strong> Panictunnl (formerly Skytunnel) and relayp2p have been sunset as the lab shifted focus to decentralized P2P monitoring.</li>
             </ul>
-            <p class="note">Part of <a href="https://paniclab.tech" target="_blank" rel="noopener noreferrer">paniclab.tech</a>. The older mesh-networking service, relayp2p, has been deprecated.</p>
 
-            <h3>Open Source &amp; Utilities</h3>
+            <h3>Open Source &amp; Developer Tools</h3>
             <ul>
-                <li><strong>who-owes</strong>: a privacy-centric, open-source alternative to commercial group expense-tracking apps.</li>
+                <li><strong>TOON Dataset API (toon-db):</strong> A pure-Python TOON v1 codec paired with a FastAPI + SQLite WAL backend, read-only SQL query engine, CLI client, and agent skill spec.</li>
+                <li><strong>browser-manager:</strong> A Python and PyQt6 launcher for ephemeral, network-isolated Linux browser sessions using ip netns and macvlan/veth interfaces.</li>
+                <li><strong>pure_rust_array:</strong> A Rust-backed N-dimensional array library built with PyO3, ndarray, and rayon.</li>
+            </ul>
+
+            <h3>Hardware, FPGA &amp; Experimental</h3>
+            <ul>
+                <li><strong>FPGA Edge Anomaly Detector:</strong> A fixed-bitstream Rule-Gated Soft Decision Network running on a Sipeed Tang Primer 25K (Gowin GW5A-25), paired with a Rust desktop client and UART weight-push protocol.</li>
+                <li><strong>Bare-Metal Tor Router (WIP):</strong> An open-source, hardware Tor-only router built around an RP2350 microcontroller and dual W5500 Ethernet modules inside a custom 3D-printed enclosure.</li>
             </ul>
 
             <h2>Hardware, Infrastructure &amp; Lab</h2>
             <ul>
-                <li><strong>Homelabbing &amp; self-hosting</strong>: a secure, self-hosted Linux server environment for automation, service hosting, and seeding network nodes.</li>
-                <li><strong>Rapid prototyping</strong>: a Bambu Lab A1 Mini 3D printer for fabricating structural parts and custom mechanical/hardware modifications.</li>
+                <li><strong>Homelab &amp; Compute:</strong> A multi-machine Linux environment featuring a CachyOS workstation (RX 7900 XTX 24GB for local ROCm experiments), an Intel ME-neutralized retro PC on a KVM switch, and a self-hosted home server running Ollama, llama.cpp, n8n, Jellyfin, SearXNG, and a 4TB archival seeding node.</li>
+                <li><strong>Rapid Prototyping:</strong> A Bambu Lab A1 Mini 3D printer for fabricating custom electronics enclosures, mounting brackets, speaker housings, and hardware mods.</li>
             </ul>
 
-            <h2>Workflow &amp; Design</h2>
+            <h2>Hobbies</h2>
             <ul>
-                <li><strong>Aesthetics</strong>: strict minimalist, developer-centric design principles; a strong preference for TUIs with sharp black-and-cyan color schemes.</li>
-                <li><strong>Input efficiency</strong>: high-speed touch-typing on ThinkPad scissor-switch keyboards and Topre-style electrostatic capacitive plunger mechanisms, paired with blank keycaps.</li>
+                <li>Linux tinkering and retro PC hardware/BIOS mods</li>
+                <li>35mm film photography and restoring vintage cameras (Canon FTb QL, Yashica Electro 35 GSN)</li>
+                <li>3D printing and custom mechanical keyboards</li>
+                <li>Collecting and modding utilitarian/vintage watches and repairing old audio gear</li>
+                <li>Japanese car culture (rotaries, Kei cars, momentum platforms) and learning Japanese</li>
+                <li>Sci-fi/cyberpunk anime, PC gaming ("still barely get time for it :("), philosophy books, and ThinkPads</li>
             </ul>
         </aside>
 

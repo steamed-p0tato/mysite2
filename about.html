@@ -88,61 +88,94 @@
 
         <main class="right-col">
             <div class="stats-panel">
-                <div class="section-title">FLOW FIELD</div>
-                <div class="stat-row"><span class="stat-label">Particles:</span><span class="stat-value" id="pfCount">0</span></div>
-                <div class="stat-row"><span class="stat-label">Velocity:</span><span class="stat-value" id="pfVel">0.00</span></div>
-                <div class="stat-row"><span class="stat-label">Cursor:</span><span class="stat-value" id="pfCursor">idle</span></div>
-                <div class="stat-row"><span class="stat-label">FPS:</span><span class="stat-value" id="pfFps">0</span></div>
+                <div class="section-title">LORENZ ATTRACTOR</div>
+                <div class="stat-row"><span class="stat-label">&sigma; sigma</span><span class="stat-value">10</span></div>
+                <div class="stat-row"><span class="stat-label">&rho; rho</span><span class="stat-value">28</span></div>
+                <div class="stat-row"><span class="stat-label">&beta; beta</span><span class="stat-value">8/3</span></div>
+                <div class="stat-row"><span class="stat-label">Trajectories:</span><span class="stat-value" id="lzTraj">0</span></div>
+                <div class="stat-row"><span class="stat-label">FPS:</span><span class="stat-value" id="lzFps">0</span></div>
             </div>
 
             <div class="output-display">
-                <div class="out-row">move to stir the flow</div>
+                <div class="out-row">move to orbit the attractor</div>
             </div>
-            <canvas id="flowCanvas" aria-hidden="true"></canvas>
+            <canvas id="lorenzCanvas" aria-hidden="true"></canvas>
         </main>
 
     </div>
 
     <script>
-        // ---- Liquid flow field: particles riding a continuous-time current ----
-        const canvas = document.getElementById("flowCanvas");
+        // ---- Lorenz attractor: chaotic trajectories tracing the butterfly ----
+        const canvas = document.getElementById("lorenzCanvas");
         const ctx = canvas.getContext("2d");
 
         const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         const mouse = { x: null, y: null };
 
+        // Classic Lorenz parameters — the butterfly lives at rho = 28
+        const SIGMA = 10, RHO = 28, BETA = 8 / 3;
+        const DT = 0.008;                 // integration step (sim seconds)
+        const TRAJECTORIES = 10;
+        const HISTORY = 650;              // points kept per trajectory
+        const CHUNK = 40;                 // history points drawn per stroked segment-batch
+        const Z_CENTRE = 23.5;
+
         let W = 0, H = 0;
-        let particles = [];
+        let trajs = [];
         let frames = 0, fps = 60, lastTime = performance.now();
         let visible = true;
+        let offAzimuth = 0, offTilt = 0;
 
         function setText(id, v) { const el = document.getElementById(id); if (el) el.textContent = v; }
         function isDark() { return document.documentElement.dataset.theme === "dark"; }
-
-        // Panel surface / ink / accent as [r, g, b], per theme (see style.css tokens)
         function surfaceRGB() { return isDark() ? [35, 34, 32] : [255, 253, 249]; }
         function inkRGB() { return isDark() ? [242, 239, 232] : [33, 31, 27]; }
         function accentRGB() { return isDark() ? [224, 138, 99] : [168, 84, 47]; }
 
-        function particleCount() {
-            return Math.max(500, Math.min(1400, Math.round(W * H / 450)));
+        function derivatives(x, y, z, out) {
+            out[0] = SIGMA * (y - x);
+            out[1] = x * (RHO - z) - y;
+            out[2] = x * y - BETA * z;
         }
 
-        function spawn(p) {
-            p.x = p.px = Math.random() * W;
-            p.y = p.py = Math.random() * H;
-            p.vx = p.vy = 0;
-            p.life = 0;
-            p.ttl = 200 + Math.random() * 400;
-            p.w = 0.7 + Math.random() * 1.6;
-            p.mix = Math.random();
-            return p;
+        // One RK4 step of the Lorenz system, in place on the trajectory state
+        const k1 = [0, 0, 0], k2 = [0, 0, 0], k3 = [0, 0, 0], k4 = [0, 0, 0];
+        function integrate(t) {
+            derivatives(t.x, t.y, t.z, k1);
+            derivatives(t.x + k1[0] * DT / 2, t.y + k1[1] * DT / 2, t.z + k1[2] * DT / 2, k2);
+            derivatives(t.x + k2[0] * DT / 2, t.y + k2[1] * DT / 2, t.z + k2[2] * DT / 2, k3);
+            derivatives(t.x + k3[0] * DT, t.y + k3[1] * DT, t.z + k3[2] * DT, k4);
+            t.x += DT / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
+            t.y += DT / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+            t.z += DT / 6 * (k1[2] + 2 * k2[2] + 2 * k3[2] + k4[2]);
         }
 
-        function seedParticles() {
-            particles = [];
-            const n = particleCount();
-            for (let i = 0; i < n; i++) particles.push(spawn({}));
+        function pushHistory(t) {
+            t.hist.push([t.x, t.y, t.z]);
+            if (t.hist.length > HISTORY) t.hist.shift();
+        }
+
+        function seedTrajectories() {
+            trajs = [];
+            for (let i = 0; i < TRAJECTORIES; i++) {
+                // Start near the unstable origin; each trajectory is pre-rolled a
+                // different amount so their heads sit at different phases of the
+                // attractor and the butterfly is fully formed on the first frame.
+                const t = {
+                    x: (Math.random() - 0.5) * 0.1,
+                    y: (Math.random() - 0.5) * 0.1,
+                    z: Math.random() * 0.2,
+                    mix: Math.random(),
+                    hist: []
+                };
+                const burnIn = 1800 + i * 173 + Math.floor(Math.random() * 120);
+                for (let s = 0; s < burnIn; s++) {
+                    integrate(t);
+                    if (s % 3 === 0) pushHistory(t);
+                }
+                trajs.push(t);
+            }
+            setText("lzTraj", trajs.length);
         }
 
         function resizeCanvas() {
@@ -153,10 +186,6 @@
             canvas.width = Math.round(W * dpr);
             canvas.height = Math.round(H * dpr);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            ctx.fillStyle = "rgb(" + surfaceRGB().join(",") + ")";
-            ctx.fillRect(0, 0, W, H);
-            seedParticles();
-            setText("pfCount", particles.length);
         }
         window.addEventListener("resize", resizeCanvas);
 
@@ -170,98 +199,118 @@
         canvas.addEventListener("touchmove", pointerPos, { passive: true });
         canvas.addEventListener("touchend", () => { mouse.x = null; mouse.y = null; });
 
-        // Curl of a time-varying stream function: a divergence-free current
-        // with wandering vortices and no net drift in any direction.
-        function fieldVelocity(x, y, t) {
-            const s1 = 0.0032, s2 = 0.0085;
-            const dPsiDy = Math.cos(s1 * x + t * 0.45) * -Math.sin(s1 * y - t * 0.38) * s1
-                         + 0.35 * Math.sin(s2 * x - t * 0.6) * -Math.sin(s2 * y + t * 0.5) * s2;
-            const dPsiDx = Math.cos(s1 * x + t * 0.45) * s1 * Math.cos(s1 * y - t * 0.38)
-                         + 0.35 * Math.cos(s2 * x - t * 0.6) * s2 * Math.cos(s2 * y + t * 0.5);
-            return [dPsiDy * 460, -dPsiDx * 460];
+        if ("IntersectionObserver" in window) {
+            new IntersectionObserver((entries) => { visible = entries[0].isIntersecting; }, { threshold: 0.02 }).observe(canvas);
         }
 
-        // Advance every particle one tick and draw its last segment. Returns mean speed.
-        function step(t, fade) {
-            if (fade) {
-                const s = surfaceRGB();
-                ctx.fillStyle = "rgba(" + s[0] + "," + s[1] + "," + s[2] + ",0.045)";
-                ctx.fillRect(0, 0, W, H);
-            }
+        // Rotate the attractor by azimuth/tilt and project to screen space.
+        // Returns [sx, sy, depthNorm] with depthNorm in [0, 1] (1 = nearest).
+        function project(x, y, z, azimuth, tilt, scale, out) {
+            const cosA = Math.cos(azimuth), sinA = Math.sin(azimuth);
+            const xr = x * cosA - y * sinA;
+            const yr = x * sinA + y * cosA;
+            const zc = z - Z_CENTRE;
+            const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
+            const vert = zc * cosT - yr * sinT;
+            const depth = zc * sinT + yr * cosT;
+            out[0] = W / 2 + xr * scale;
+            out[1] = H / 2 - vert * scale;
+            out[2] = Math.max(0, Math.min(1, (depth + 28) / 56));
+        }
+
+        const proj = [0, 0, 0];
+        function render(azimuth, tilt) {
+            const s = surfaceRGB();
+            ctx.fillStyle = "rgb(" + s[0] + "," + s[1] + "," + s[2] + ")";
+            ctx.fillRect(0, 0, W, H);
             ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+            const scale = Math.min(W, H) / 56;
             const ink = inkRGB(), accent = accentRGB();
-            let speedSum = 0;
 
-            for (const p of particles) {
-                const fv = fieldVelocity(p.x, p.y, t);
-                p.vx += (fv[0] - p.vx) * 0.07;
-                p.vy += (fv[1] - p.vy) * 0.07;
+            for (const t of trajs) {
+                const hist = t.hist;
+                const n = hist.length;
+                if (n < 2) continue;
 
-                if (mouse.x !== null) {
-                    const dx = mouse.x - p.x, dy = mouse.y - p.y;
-                    const d2 = dx * dx + dy * dy, R = 170;
-                    if (d2 < R * R && d2 > 1) {
-                        const d = Math.sqrt(d2), fall = 1 - d / R;
-                        // Tangent swirl around the cursor, plus a gentle outward push
-                        p.vx += (-dy / d) * fall * fall * 0.85 + (dx / d) * fall * 0.10;
-                        p.vy += (dx / d) * fall * fall * 0.85 + (dy / d) * fall * 0.10;
-                    }
+                // Project the whole history once, then stroke it in age batches:
+                // older points are thinner and fainter, the head is bright.
+                const pts = new Array(n);
+                for (let i = 0; i < n; i++) {
+                    const p = [0, 0, 0];
+                    project(hist[i][0], hist[i][1], hist[i][2], azimuth, tilt, scale, p);
+                    pts[i] = p;
                 }
 
-                const sp = Math.hypot(p.vx, p.vy);
-                if (sp > 7) { p.vx *= 7 / sp; p.vy *= 7 / sp; }
-                speedSum += Math.min(sp, 7);
+                for (let start = 0; start < n - 1; start += CHUNK) {
+                    const end = Math.min(n - 1, start + CHUNK);
+                    const age = (start + CHUNK) / n; // 0 at the tail, ~1 at the head
+                    const depthN = pts[Math.floor((start + end) / 2)][2];
 
-                p.px = p.x; p.py = p.y;
-                p.x += p.vx; p.y += p.vy;
-                p.life++;
+                    const m = Math.max(0, Math.min(1, t.mix * 0.5 + depthN * 0.4));
+                    const r = Math.round(ink[0] + (accent[0] - ink[0]) * m);
+                    const g = Math.round(ink[1] + (accent[1] - ink[1]) * m);
+                    const b = Math.round(ink[2] + (accent[2] - ink[2]) * m);
+                    const alpha = Math.min(0.9, (0.05 + Math.pow(age, 1.5) * 0.65) * (0.4 + depthN * 0.6));
 
-                const s = Math.min(1, sp / 3.4);
-                const m = s * s * (0.25 + 0.5 * p.mix);
+                    ctx.strokeStyle = "rgba(" + r + "," + g + "," + b + "," + alpha.toFixed(3) + ")";
+                    ctx.lineWidth = (0.6 + age * 1.1) * (0.7 + depthN * 0.6);
+                    ctx.beginPath();
+                    ctx.moveTo(pts[start][0], pts[start][1]);
+                    for (let i = start + 1; i <= end; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+                    ctx.stroke();
+                }
+
+                // Glowing head
+                const head = pts[n - 1];
+                const m = Math.max(0, Math.min(1, t.mix * 0.5 + head[2] * 0.4));
                 const r = Math.round(ink[0] + (accent[0] - ink[0]) * m);
                 const g = Math.round(ink[1] + (accent[1] - ink[1]) * m);
                 const b = Math.round(ink[2] + (accent[2] - ink[2]) * m);
-                const lifeFade = Math.sin(Math.PI * Math.min(1, p.life / p.ttl));
-                ctx.strokeStyle = "rgba(" + r + "," + g + "," + b + "," + Math.min(0.85, 0.18 + lifeFade * 0.45 + s * 0.2).toFixed(3) + ")";
-                ctx.lineWidth = p.w * (0.7 + s * 0.9);
+                ctx.fillStyle = "rgba(" + r + "," + g + "," + b + ",0.9)";
                 ctx.beginPath();
-                ctx.moveTo(p.px, p.py);
-                ctx.lineTo(p.x, p.y);
-                ctx.stroke();
-
-                if (p.life > p.ttl || p.x < -20 || p.x > W + 20 || p.y < -20 || p.y > H + 20) spawn(p);
+                ctx.arc(head[0], head[1], 1.2 + head[2] * 1.8, 0, Math.PI * 2);
+                ctx.fill();
             }
-            return particles.length ? speedSum / particles.length : 0;
         }
 
         function draw(now) {
             requestAnimationFrame(draw);
             if (!visible) { lastTime = now; return; }
-            const dt = now - lastTime;
+            const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
             lastTime = now;
-            if (dt > 0) fps = fps * 0.95 + (1000 / dt) * 0.05;
+            if (dt > 0) fps = fps * 0.95 + (1 / dt) * 0.05;
             frames++;
 
-            const avg = step(now * 0.001, true);
-            if (frames % 15 === 0) {
-                setText("pfVel", avg.toFixed(2));
-                setText("pfFps", Math.round(fps));
-                setText("pfCursor", mouse.x === null ? "idle" : (mouse.x / W).toFixed(2) + " · " + (mouse.y / H).toFixed(2));
-            }
-        }
+            // Cursor orbits the view: horizontal steers azimuth, vertical tilts.
+            // Offsets ease back to the idle drift when the pointer leaves.
+            const targetOffA = mouse.x === null ? 0 : (mouse.x / W - 0.5) * 2.2;
+            const targetOffT = mouse.x === null ? 0 : (mouse.y / H - 0.5) * 0.9;
+            offAzimuth += (targetOffA - offAzimuth) * 0.06;
+            offTilt += (targetOffT - offTilt) * 0.06;
 
-        if ("IntersectionObserver" in window) {
-            new IntersectionObserver((entries) => { visible = entries[0].isIntersecting; }, { threshold: 0.02 }).observe(canvas);
+            for (const t of trajs) {
+                for (let s = 0; s < 3; s++) {
+                    integrate(t);
+                    pushHistory(t);
+                }
+            }
+
+            // Idle view sways gently around the classic butterfly angle;
+            // the cursor offsets above add free orbiting on top of it.
+            const azimuth = Math.sin(now * 0.00007) * 0.35 + offAzimuth;
+            const tilt = 0.15 + Math.sin(now * 0.00013) * 0.10 + offTilt;
+            render(azimuth, tilt);
+
+            if (frames % 15 === 0) setText("lzFps", Math.round(fps));
         }
 
         resizeCanvas();
+        seedTrajectories();
         if (reducedMotion) {
-            // Render one settled frame of the current, then hold it still
-            let avg = 0;
-            for (let i = 0; i < 90; i++) avg = step(i * 0.016, false);
-            setText("pfVel", avg.toFixed(2));
-            setText("pfFps", "—");
-            setText("pfCursor", "idle");
+            // One still frame of the butterfly, held motionless
+            render(0, 0.15);
+            setText("lzFps", "—");
         } else {
             requestAnimationFrame(draw);
         }

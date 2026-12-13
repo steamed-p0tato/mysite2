@@ -127,8 +127,9 @@
         function setText(id, v) { const el = document.getElementById(id); if (el) el.textContent = v; }
         function isDark() { return document.documentElement.dataset.theme === "dark"; }
         function surfaceRGB() { return isDark() ? [35, 34, 32] : [255, 253, 249]; }
-        function inkRGB() { return isDark() ? [242, 239, 232] : [33, 31, 27]; }
-        function accentRGB() { return isDark() ? [224, 138, 99] : [168, 84, 47]; }
+        // Particle palette: deep blue (far) -> violet (near)
+        function farRGB() { return isDark() ? [147, 197, 253] : [30, 58, 138]; }
+        function nearRGB() { return isDark() ? [167, 139, 250] : [124, 58, 237]; }
 
         function derivatives(x, y, z, out) {
             out[0] = SIGMA * (y - x);
@@ -183,9 +184,7 @@
                     px: pt[0], py: pt[1], pz: pt[2],
                     life: Math.random() * ttl, ttl: ttl,
                     mix: Math.random(),
-                    w: 0.7 + Math.random() * 0.9,
-                    phase: Math.random() * Math.PI * 2,
-                    tw: 0.6 + Math.random() * 1.4
+                    w: 0.7 + Math.random() * 0.9
                 });
             }
             setText("lzParticles", particles.length);
@@ -202,7 +201,6 @@
             p.px = p.x; p.py = p.y; p.pz = p.z;
             p.life = 0;
             p.ttl = newLifetime();
-            p.phase = Math.random() * Math.PI * 2;
         }
 
         function stepParticles() {
@@ -262,7 +260,7 @@
             ctx.lineCap = "round";
 
             const scale = Math.min(W, H) / 56;
-            const ink = inkRGB(), accent = accentRGB();
+            const far = farRGB(), near = nearRGB();
 
             for (const p of particles) {
                 project(p.x, p.y, p.z, azimuth, tilt, scale, cur);
@@ -272,59 +270,17 @@
                 const lifeRatio = p.life / p.ttl;
                 const lifeFade = Math.min(1, p.life / 25) * (lifeRatio > 0.85 ? Math.max(0, (1 - lifeRatio) / 0.15) : 1);
 
-                // Each particle twinkles at its own rate and phase
-                const tw = 0.75 + 0.4 * Math.sin(nowMs * 0.003 * p.tw + p.phase);
+                // Colour: blue (far) -> violet (near), varied per particle
+                const m = Math.min(1, Math.pow(depthN, 1.5) * (0.5 + 0.5 * p.mix));
+                const r = Math.round(far[0] + (near[0] - far[0]) * m);
+                const g = Math.round(far[1] + (near[1] - far[1]) * m);
+                const b = Math.round(far[2] + (near[2] - far[2]) * m);
+                const alpha = Math.min(0.92, (0.35 + depthN * 0.55) * (0.2 + 0.8 * lifeFade));
 
-                // Colour: far particles stay ink, terracotta gathers toward the front
-                const m = Math.min(1, depthN * depthN * 0.55 * (0.4 + 0.6 * p.mix) + (p.mix > 0.85 ? 0.15 : 0));
-                const r = Math.round(ink[0] + (accent[0] - ink[0]) * m);
-                const g = Math.round(ink[1] + (accent[1] - ink[1]) * m);
-                const b = Math.round(ink[2] + (accent[2] - ink[2]) * m);
-                const alpha = Math.min(0.92, (0.35 + depthN * 0.55) * (0.2 + 0.8 * lifeFade) * tw);
-
-                if (p.mix > 0.85) {
-                    // Star particles (assigned by mix, scattered swarm-wide):
-                    // a twinkling four-point star, sized by depth, faint halo
-                    const R = p.w * (2.0 + depthN * 3.4) * tw;
-                    const rot = p.phase + nowMs * 0.0002 * p.tw;
-                    ctx.fillStyle = "rgba(" + accent[0] + "," + accent[1] + "," + accent[2] + ",0.03)";
-                    ctx.beginPath();
-                    ctx.arc(cur[0], cur[1], R * 1.4, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    ctx.fillStyle = "rgba(" + r + "," + g + "," + b + "," + alpha.toFixed(3) + ")";
-                    ctx.beginPath();
-                    for (let k = 0; k < 8; k++) {
-                        const ang = rot + k * Math.PI / 4;
-                        const rad = k % 2 === 0 ? R : R * 0.18;
-                        const sx = cur[0] + Math.cos(ang) * rad;
-                        const sy = cur[1] + Math.sin(ang) * rad;
-                        if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
-                    }
-                    ctx.closePath();
-                    ctx.fill();
-                } else if (depthN > 0.4) {
-                    // Mid tier: ink dots, with the odd diamond for variety
-                    ctx.fillStyle = "rgba(" + r + "," + g + "," + b + "," + alpha.toFixed(3) + ")";
-                    const rad = p.w * (0.6 + depthN * 0.9) * (0.85 + 0.3 * tw);
-                    ctx.beginPath();
-                    if (p.mix > 0.7) {
-                        ctx.moveTo(cur[0], cur[1] - rad);
-                        ctx.lineTo(cur[0] + rad, cur[1]);
-                        ctx.lineTo(cur[0], cur[1] + rad);
-                        ctx.lineTo(cur[0] - rad, cur[1]);
-                        ctx.closePath();
-                    } else {
-                        ctx.arc(cur[0], cur[1], rad, 0, Math.PI * 2);
-                    }
-                    ctx.fill();
-                } else {
-                    // Far tier: faint specks
-                    ctx.fillStyle = "rgba(" + r + "," + g + "," + b + "," + (alpha * 0.7).toFixed(3) + ")";
-                    ctx.beginPath();
-                    ctx.arc(cur[0], cur[1], p.w * 0.55, 0, Math.PI * 2);
-                    ctx.fill();
-                }
+                ctx.fillStyle = "rgba(" + r + "," + g + "," + b + "," + alpha.toFixed(3) + ")";
+                ctx.beginPath();
+                ctx.arc(cur[0], cur[1], p.w * (0.6 + depthN * 0.9), 0, Math.PI * 2);
+                ctx.fill();
             }
         }
 

@@ -92,7 +92,7 @@
                 <div class="stat-row"><span class="stat-label">&sigma; sigma</span><span class="stat-value">10</span></div>
                 <div class="stat-row"><span class="stat-label">&rho; rho</span><span class="stat-value">28</span></div>
                 <div class="stat-row"><span class="stat-label">&beta; beta</span><span class="stat-value">8/3</span></div>
-                <div class="stat-row"><span class="stat-label">Trajectories:</span><span class="stat-value" id="lzTraj">0</span></div>
+                <div class="stat-row"><span class="stat-label">Particles:</span><span class="stat-value" id="lzParticles">0</span></div>
                 <div class="stat-row"><span class="stat-label">FPS:</span><span class="stat-value" id="lzFps">0</span></div>
             </div>
 
@@ -105,7 +105,7 @@
     </div>
 
     <script>
-        // ---- Lorenz attractor: chaotic trajectories tracing the butterfly ----
+        // ---- Lorenz attractor: a swarm of particles riding the chaos ----
         const canvas = document.getElementById("lorenzCanvas");
         const ctx = canvas.getContext("2d");
 
@@ -115,13 +115,11 @@
         // Classic Lorenz parameters — the butterfly lives at rho = 28
         const SIGMA = 10, RHO = 28, BETA = 8 / 3;
         const DT = 0.008;                 // integration step (sim seconds)
-        const TRAJECTORIES = 10;
-        const HISTORY = 650;              // points kept per trajectory
-        const CHUNK = 40;                 // history points drawn per stroked segment-batch
+        const SUBSTEPS = 3;               // steps per particle per frame
         const Z_CENTRE = 23.5;
 
         let W = 0, H = 0;
-        let trajs = [];
+        let particles = [];
         let frames = 0, fps = 60, lastTime = performance.now();
         let visible = true;
         let offAzimuth = 0, offTilt = 0;
@@ -138,44 +136,79 @@
             out[2] = x * y - BETA * z;
         }
 
-        // One RK4 step of the Lorenz system, in place on the trajectory state
+        // One RK4 step of the Lorenz system, in place on the particle state
         const k1 = [0, 0, 0], k2 = [0, 0, 0], k3 = [0, 0, 0], k4 = [0, 0, 0];
-        function integrate(t) {
-            derivatives(t.x, t.y, t.z, k1);
-            derivatives(t.x + k1[0] * DT / 2, t.y + k1[1] * DT / 2, t.z + k1[2] * DT / 2, k2);
-            derivatives(t.x + k2[0] * DT / 2, t.y + k2[1] * DT / 2, t.z + k2[2] * DT / 2, k3);
-            derivatives(t.x + k3[0] * DT, t.y + k3[1] * DT, t.z + k3[2] * DT, k4);
-            t.x += DT / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
-            t.y += DT / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
-            t.z += DT / 6 * (k1[2] + 2 * k2[2] + 2 * k3[2] + k4[2]);
+        function integrate(p) {
+            derivatives(p.x, p.y, p.z, k1);
+            derivatives(p.x + k1[0] * DT / 2, p.y + k1[1] * DT / 2, p.z + k1[2] * DT / 2, k2);
+            derivatives(p.x + k2[0] * DT / 2, p.y + k2[1] * DT / 2, p.z + k2[2] * DT / 2, k3);
+            derivatives(p.x + k3[0] * DT, p.y + k3[1] * DT, p.z + k3[2] * DT, k4);
+            p.x += DT / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
+            p.y += DT / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+            p.z += DT / 6 * (k1[2] + 2 * k2[2] + 2 * k3[2] + k4[2]);
         }
 
-        function pushHistory(t) {
-            t.hist.push([t.x, t.y, t.z]);
-            if (t.hist.length > HISTORY) t.hist.shift();
-        }
+        function newLifetime() { return 360 + Math.random() * 720; }
 
-        function seedTrajectories() {
-            trajs = [];
-            for (let i = 0; i < TRAJECTORIES; i++) {
-                // Start near the unstable origin; each trajectory is pre-rolled a
-                // different amount so their heads sit at different phases of the
-                // attractor and the butterfly is fully formed on the first frame.
+        // Seed by cloning points from a few pre-rolled leader trajectories, so
+        // the swarm starts already spread over the attractor. Each leader is
+        // pre-rolled a different amount to spread particles across phases.
+        function seedParticles() {
+            const leaders = [];
+            for (let i = 0; i < 10; i++) {
                 const t = {
                     x: (Math.random() - 0.5) * 0.1,
                     y: (Math.random() - 0.5) * 0.1,
                     z: Math.random() * 0.2,
-                    mix: Math.random(),
                     hist: []
                 };
                 const burnIn = 1800 + i * 173 + Math.floor(Math.random() * 120);
                 for (let s = 0; s < burnIn; s++) {
                     integrate(t);
-                    if (s % 3 === 0) pushHistory(t);
+                    if (s % 3 === 0) t.hist.push([t.x, t.y, t.z]);
                 }
-                trajs.push(t);
+                leaders.push(t);
             }
-            setText("lzTraj", trajs.length);
+
+            const count = Math.max(600, Math.min(1300, Math.round(W * H / 380)));
+            particles = [];
+            for (let i = 0; i < count; i++) {
+                const leader = leaders[(Math.random() * leaders.length) | 0];
+                const pt = leader.hist[(Math.random() * leader.hist.length) | 0];
+                const ttl = newLifetime();
+                particles.push({
+                    x: pt[0] + (Math.random() - 0.5) * 2.4,
+                    y: pt[1] + (Math.random() - 0.5) * 2.4,
+                    z: pt[2] + (Math.random() - 0.5) * 1.2,
+                    px: pt[0], py: pt[1], pz: pt[2],
+                    life: Math.random() * ttl, ttl: ttl,
+                    mix: Math.random(),
+                    w: 0.7 + Math.random() * 0.9
+                });
+            }
+            setText("lzParticles", particles.length);
+        }
+
+        // Respawning clones a nearby particle's state with a jitter — new
+        // particles are born on the attractor, then chaos fans them out.
+        function respawn(p) {
+            let donor = particles[(Math.random() * particles.length) | 0];
+            if (donor === p) donor = particles[0];
+            p.x = donor.x + (Math.random() - 0.5) * 3.0;
+            p.y = donor.y + (Math.random() - 0.5) * 3.0;
+            p.z = donor.z + (Math.random() - 0.5) * 2.0;
+            p.px = p.x; p.py = p.y; p.pz = p.z;
+            p.life = 0;
+            p.ttl = newLifetime();
+        }
+
+        function stepParticles() {
+            for (const p of particles) {
+                p.px = p.x; p.py = p.y; p.pz = p.z;
+                for (let s = 0; s < SUBSTEPS; s++) integrate(p);
+                p.life++;
+                if (p.life > p.ttl) respawn(p);
+            }
         }
 
         function resizeCanvas() {
@@ -218,58 +251,33 @@
             out[2] = Math.max(0, Math.min(1, (depth + 28) / 56));
         }
 
-        const proj = [0, 0, 0];
-        function render(azimuth, tilt) {
+        const cur = [0, 0, 0];
+        function render(azimuth, tilt, fadeAlpha) {
             const s = surfaceRGB();
-            ctx.fillStyle = "rgb(" + s[0] + "," + s[1] + "," + s[2] + ")";
+            ctx.fillStyle = "rgba(" + s[0] + "," + s[1] + "," + s[2] + "," + fadeAlpha + ")";
             ctx.fillRect(0, 0, W, H);
             ctx.lineCap = "round";
-            ctx.lineJoin = "round";
+
             const scale = Math.min(W, H) / 56;
             const ink = inkRGB(), accent = accentRGB();
 
-            for (const t of trajs) {
-                const hist = t.hist;
-                const n = hist.length;
-                if (n < 2) continue;
+            for (const p of particles) {
+                project(p.x, p.y, p.z, azimuth, tilt, scale, cur);
+                const depthN = cur[2];
 
-                // Project the whole history once, then stroke it in age batches:
-                // older points are thinner and fainter, the head is bright.
-                const pts = new Array(n);
-                for (let i = 0; i < n; i++) {
-                    const p = [0, 0, 0];
-                    project(hist[i][0], hist[i][1], hist[i][2], azimuth, tilt, scale, p);
-                    pts[i] = p;
-                }
+                // Fade particles in/out over their lifetime so respawns don't pop
+                const lifeRatio = p.life / p.ttl;
+                const lifeFade = Math.min(1, p.life / 25) * (lifeRatio > 0.85 ? Math.max(0, (1 - lifeRatio) / 0.15) : 1);
 
-                for (let start = 0; start < n - 1; start += CHUNK) {
-                    const end = Math.min(n - 1, start + CHUNK);
-                    const age = (start + CHUNK) / n; // 0 at the tail, ~1 at the head
-                    const depthN = pts[Math.floor((start + end) / 2)][2];
-
-                    const m = Math.max(0, Math.min(1, t.mix * 0.5 + depthN * 0.4));
-                    const r = Math.round(ink[0] + (accent[0] - ink[0]) * m);
-                    const g = Math.round(ink[1] + (accent[1] - ink[1]) * m);
-                    const b = Math.round(ink[2] + (accent[2] - ink[2]) * m);
-                    const alpha = Math.min(0.9, (0.05 + Math.pow(age, 1.5) * 0.65) * (0.4 + depthN * 0.6));
-
-                    ctx.strokeStyle = "rgba(" + r + "," + g + "," + b + "," + alpha.toFixed(3) + ")";
-                    ctx.lineWidth = (0.6 + age * 1.1) * (0.7 + depthN * 0.6);
-                    ctx.beginPath();
-                    ctx.moveTo(pts[start][0], pts[start][1]);
-                    for (let i = start + 1; i <= end; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-                    ctx.stroke();
-                }
-
-                // Glowing head
-                const head = pts[n - 1];
-                const m = Math.max(0, Math.min(1, t.mix * 0.5 + head[2] * 0.4));
+                const m = depthN * depthN * 0.55 * (0.4 + 0.6 * p.mix);
                 const r = Math.round(ink[0] + (accent[0] - ink[0]) * m);
                 const g = Math.round(ink[1] + (accent[1] - ink[1]) * m);
                 const b = Math.round(ink[2] + (accent[2] - ink[2]) * m);
-                ctx.fillStyle = "rgba(" + r + "," + g + "," + b + ",0.9)";
+                const alpha = Math.min(0.9, (0.35 + depthN * 0.55) * (0.2 + 0.8 * lifeFade));
+
+                ctx.fillStyle = "rgba(" + r + "," + g + "," + b + "," + alpha.toFixed(3) + ")";
                 ctx.beginPath();
-                ctx.arc(head[0], head[1], 1.2 + head[2] * 1.8, 0, Math.PI * 2);
+                ctx.arc(cur[0], cur[1], p.w * (0.6 + depthN * 0.9), 0, Math.PI * 2);
                 ctx.fill();
             }
         }
@@ -289,29 +297,33 @@
             offAzimuth += (targetOffA - offAzimuth) * 0.06;
             offTilt += (targetOffT - offTilt) * 0.06;
 
-            for (const t of trajs) {
-                for (let s = 0; s < 3; s++) {
-                    integrate(t);
-                    pushHistory(t);
-                }
-            }
+            stepParticles();
 
             // Idle view sways gently around the classic butterfly angle;
             // the cursor offsets above add free orbiting on top of it.
-            const azimuth = Math.sin(now * 0.00007) * 0.35 + offAzimuth;
-            const tilt = 0.15 + Math.sin(now * 0.00013) * 0.10 + offTilt;
-            render(azimuth, tilt);
+            const azimuth = Math.sin(now * 0.00018) * 0.35 + offAzimuth;
+            const tilt = 0.15 + Math.sin(now * 0.0003) * 0.10 + offTilt;
+            render(azimuth, tilt, 0.06);
 
             if (frames % 15 === 0) setText("lzFps", Math.round(fps));
         }
 
         resizeCanvas();
-        seedTrajectories();
+        seedParticles();
         if (reducedMotion) {
-            // One still frame of the butterfly, held motionless
-            render(0, 0.15);
+            // One still frame of the swarm, held motionless
+            stepParticles();
+            stepParticles();
+            render(0, 0.15, 1);
             setText("lzFps", "—");
         } else {
+            // Prime the trails so the first visible frame is already alive
+            ctx.fillStyle = "rgb(" + surfaceRGB().join(",") + ")";
+            ctx.fillRect(0, 0, W, H);
+            for (let i = 0; i < 40; i++) {
+                stepParticles();
+                render(0, 0.15, i === 0 ? 1 : 0.06);
+            }
             requestAnimationFrame(draw);
         }
     </script>
